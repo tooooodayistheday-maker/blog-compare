@@ -42,6 +42,16 @@
   th,td{vertical-align:top;border-bottom:1px solid var(--line);padding:16px 14px;text-align:left;}
   th.attr,td.attr{position:sticky;left:0;background:var(--bg);z-index:3;width:150px;min-width:140px;
     font-weight:600;color:var(--grey);font-size:13px;}
+  /* help icon + floating tooltip */
+  .help{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;
+    border-radius:50%;background:#bdc1c6;color:#fff;font-size:11px;font-weight:700;
+    margin-left:5px;cursor:help;vertical-align:middle;line-height:1;}
+  .help:hover{background:var(--blue);}
+  #tip{position:fixed;z-index:99;max-width:270px;background:#202124;color:#fff;
+    font-size:12.5px;line-height:1.65;padding:10px 13px;border-radius:8px;
+    box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;opacity:0;
+    transition:opacity .12s;}
+  #tip.show{opacity:1;}
   thead th{background:#fff;position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line);}
   thead th.attr{z-index:6;background:var(--bg);}
   .colhead{display:flex;flex-direction:column;gap:8px;min-width:230px;}
@@ -55,6 +65,26 @@
   .b-seo{background:#e6f4ea;color:#137333;}
   .b-ec{background:#fef7e0;color:#b06000;}
   .b-ai{background:#e8f0fe;color:#1967d2;}
+  /* monogram chip */
+  .mono{display:inline-flex;align-items:center;justify-content:center;flex:none;
+    width:38px;height:38px;border-radius:10px;font-weight:800;font-size:15px;letter-spacing:.3px;}
+  .mono.sm{width:24px;height:24px;border-radius:7px;font-size:11px;}
+  /* category overview legend */
+  .legend{background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px;margin-top:14px;}
+  .legend-head{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:0;
+    display:flex;align-items:baseline;gap:8px;cursor:pointer;user-select:none;}
+  .legend-head:hover{color:var(--blue);}
+  .legend-head .arrow{color:var(--grey);font-size:11px;}
+  .legend-head .hint{font-weight:400;color:var(--grey);font-size:12px;}
+  .legend-groups{display:flex;flex-wrap:wrap;gap:14px 26px;margin-top:14px;}
+  .legend .grp{display:flex;flex-direction:column;gap:8px;min-width:150px;}
+  .legend .grp h4{margin:0;font-size:12px;font-weight:700;}
+  .legend .items{display:flex;flex-direction:column;gap:4px;}
+  .legend .item{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);
+    cursor:pointer;border:1px solid transparent;border-radius:8px;padding:3px 8px 3px 3px;transition:.12s;}
+  .legend .item:hover{background:var(--bg);border-color:var(--line);}
+  .legend .item.on{background:var(--chip);border-color:var(--blue);font-weight:600;}
   .rm{border:none;background:none;color:#c5221f;cursor:pointer;font-size:12px;padding:0;}
   .rm:hover{text-decoration:underline;}
   td{font-size:14px;line-height:1.6;}
@@ -105,11 +135,13 @@
       <button class="btn ghost" id="resetBtn">重設</button>
     </div>
   </div>
+  <div class="legend" id="legend"></div>
   <div class="note" id="poolNote"></div>
 
   <div class="scroll">
     <table id="cmp"></table>
   </div>
+  <div id="tip"></div>
 
   <footer>
     資料來源：各品牌官方部落格（2026-06 抓取整理）。評分（篇幅／內鏈密度／導購力道／SEO 成熟度）為依抓取樣本之相對評估，5 點為最高。<br>
@@ -120,6 +152,14 @@
 <script>
 const CAT = {rival:"直接對手",seo:"SEO／內容標竿",ec:"電商平台",ai:"AI 行銷"};
 const CATCLASS = {rival:"b-rival",seo:"b-seo",ec:"b-ec",ai:"b-ai"};
+// monogram text + category colour [背景, 文字]
+const MONO = {botbonnie:"BB",cresclab:"漸",omnichat:"Om",gosky:"Go",super8:"S8",
+  awoo:"aw",welly:"We",shopline:"SL",cyberbiz:"Cy",rosetta:"Ro",ikala:"iK"};
+const MCOLOR = {rival:["#fce8e6","#c5221f"],seo:["#e6f4ea","#137333"],
+  ec:["#fef7e0","#b06000"],ai:["#e8f0fe","#1967d2"]};
+function mono(b,sm){const c=MCOLOR[b.cat];
+  return `<span class="mono${sm?' sm':''}" style="background:${c[0]};color:${c[1]}">${MONO[b.id]}</span>`;}
+const CATORDER = [["rival",CAT.rival],["seo",CAT.seo],["ec",CAT.ec],["ai",CAT.ai]];
 
 const BRANDS = [
  {
@@ -324,16 +364,20 @@ const BRANDS = [
 
 // ---- comparison row definitions ----
 const ROWS = [
-  {key:"cat",   label:"類別",        render:b=>`<span class="badge ${CATCLASS[b.cat]}">${CAT[b.cat]}</span>`},
+  {key:"cat",   label:"類別",        render:b=>`<div style="display:flex;align-items:center;gap:8px;">${mono(b,true)}<span class="badge ${CATCLASS[b.cat]}">${CAT[b.cat]}</span></div>`},
   {key:"position",label:"定位",      render:b=>b.position},
   {key:"topics",label:"核心主題",    render:b=>tagList(b.topics)},
   {key:"cats",  label:"主要分類",    render:b=>tagList(b.cats)},
   {key:"types", label:"主力文章類型",render:b=>tagList(b.types)},
   {key:"style", label:"寫作風格",    render:b=>b.style},
-  {key:"length",label:"平均篇幅",    render:b=>dots(b.length)},
-  {key:"links", label:"內鏈密度",    render:b=>dots(b.links)},
-  {key:"cta",   label:"導購力道",    render:b=>dots(b.cta)},
-  {key:"seo",   label:"SEO 成熟度",  render:b=>dots(b.seo)},
+  {key:"length",label:"平均篇幅",    render:b=>dots(b.length),
+    help:"文章的平均長度。分數高＝習慣寫上萬字長文，利於涵蓋更多關鍵字、把主題講透；分數低＝多為短篇實戰文，好讀、產出快。"},
+  {key:"links", label:"內鏈密度",    render:b=>dots(b.links),
+    help:"文章中連到自家其他文章的連結多寡。分數高＝站內互連綿密，可拉長停留時間、加速 Google 收錄，並讓 SEO 權重集中到重點頁。"},
+  {key:"cta",   label:"導購力道",    render:b=>dots(b.cta),
+    help:"文章推銷自家產品、引導採取行動（CTA）的強度。分數高＝大量帶產品＋結尾放註冊鈕／表單；分數低＝偏純知識分享，推銷較淡。"},
+  {key:"seo",   label:"SEO 成熟度",  render:b=>dots(b.seo),
+    help:"綜合 SEO 功力：是否做主題叢集、標題與關鍵字佈局、內鏈密度、進階手法（搶新名詞、年份翻新、年度報告）。分數越高＝越系統化，越值得當學習範本。"},
   {key:"strategy",label:"SEO 核心策略",render:b=>b.strategy},
   {key:"title", label:"標題命名手法",render:b=>b.title},
   {key:"learn", label:"最值得學",    render:b=>`<strong>${b.learn}</strong>`},
@@ -349,6 +393,7 @@ function artList(arr){if(!arr||!arr.length)return `<span class="empty">—</span
 
 // ---- state ----
 let activeCat = "all";
+let legendOpen = false;   // 分類總覽預設收合
 let columns = ["cresclab","omnichat","awoo"]; // default selection
 const byId = id => BRANDS.find(b=>b.id===id);
 function pool(){return activeCat==="all"?BRANDS:BRANDS.filter(b=>b.cat===activeCat);}
@@ -364,9 +409,15 @@ function render(){
   let head = `<thead><tr><th class="attr"></th>`;
   columns.forEach((id,idx)=>{
     const b = byId(id);
-    const opts = p.map(x=>`<option value="${x.id}" ${x.id===id?"selected":""}>${x.logo} ${x.name}</option>`).join("");
+    let opts = "";
+    CATORDER.forEach(([ck,cn])=>{
+      const list = p.filter(x=>x.cat===ck);
+      if(!list.length) return;
+      opts += `<optgroup label="${cn}">` +
+        list.map(x=>`<option value="${x.id}" ${x.id===id?"selected":""}>${x.name}</option>`).join("") +
+        `</optgroup>`;
+    });
     head += `<th><div class="colhead">
-        <div class="logo">${b.logo}</div>
         <select class="pick" data-idx="${idx}">${opts}</select>
         <div class="meta">
           <span class="badge ${CATCLASS[b.cat]}">${CAT[b.cat]}</span>
@@ -382,7 +433,8 @@ function render(){
   // body
   let body = "<tbody>";
   ROWS.forEach(r=>{
-    body += `<tr><td class="attr">${r.label}</td>`;
+    const help = r.help?` <span class="help" data-tip="${r.help.replace(/"/g,'&quot;')}">?</span>`:"";
+    body += `<tr><td class="attr">${r.label}${help}</td>`;
     columns.forEach(id=>{ body += `<td>${r.render(byId(id))}</td>`; });
     body += `<td></td></tr>`;
   });
@@ -408,6 +460,8 @@ function render(){
   });
   const ai=document.getElementById("addInline");
   if(ai) ai.addEventListener("click",addColumn);
+
+  buildLegend();
 }
 
 function addColumn(){
@@ -421,6 +475,39 @@ function randomize(){
   for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]];}
   const n=Math.min(3,p.length);
   columns=p.slice(0,n).map(b=>b.id);
+  render();
+}
+
+function buildLegend(){
+  const el=document.getElementById("legend");
+  let html=`<div class="legend-head" id="legendToggle"><span class="arrow">${legendOpen?'▾':'▸'}</span>分類總覽<span class="hint">${legendOpen?'點品牌即可加入比較':'（點此展開）'}</span></div>`;
+  if(legendOpen){
+    html+=`<div class="legend-groups">`;
+    CATORDER.forEach(([ck,cn])=>{
+      const list=BRANDS.filter(b=>b.cat===ck);
+      html+=`<div class="grp"><h4 style="color:${MCOLOR[ck][1]}">${cn}（${list.length}）</h4><div class="items">`;
+      list.forEach(b=>{
+        const on=columns.includes(b.id)?" on":"";
+        html+=`<span class="item${on}" data-add="${b.id}">${mono(b,true)}${b.name}</span>`;
+      });
+      html+=`</div></div>`;
+    });
+    html+=`</div>`;
+  }
+  el.innerHTML=html;
+  document.getElementById("legendToggle").addEventListener("click",()=>{legendOpen=!legendOpen;buildLegend();});
+  if(legendOpen) el.querySelectorAll("[data-add]").forEach(it=>it.addEventListener("click",()=>addBrand(it.dataset.add)));
+}
+function addBrand(id){
+  const b=byId(id);
+  if(activeCat!=="all" && b.cat!==activeCat){
+    activeCat="all";
+    document.querySelectorAll("#filterChips .chip").forEach(c=>c.classList.remove("active"));
+    document.querySelector('#filterChips .chip[data-cat="all"]').classList.add("active");
+  }
+  if(columns.includes(id)) return;            // 已在比較中
+  if(columns.length<5) columns.push(id);       // 還有空位就新增
+  else columns[columns.length-1]=id;           // 滿 5 欄則替換最後一欄
   render();
 }
 
@@ -441,6 +528,23 @@ document.getElementById("resetBtn").addEventListener("click",()=>{
   columns=["cresclab","omnichat","awoo"];
   render();
 });
+
+// ---- floating tooltip (delegated, survives re-render & overflow clipping) ----
+const tip=document.getElementById("tip");
+function placeTip(h){
+  tip.textContent=h.dataset.tip;
+  tip.classList.add("show");
+  const r=h.getBoundingClientRect();
+  const tw=tip.offsetWidth, th=tip.offsetHeight;
+  let left=r.left-6;
+  if(left+tw>window.innerWidth-10) left=window.innerWidth-10-tw;
+  if(left<10) left=10;
+  let top=r.bottom+8;
+  if(top+th>window.innerHeight-10) top=r.top-th-8; // flip above if no room below
+  tip.style.left=left+"px"; tip.style.top=top+"px";
+}
+document.addEventListener("mouseover",e=>{const h=e.target.closest(".help");if(h)placeTip(h);});
+document.addEventListener("mouseout",e=>{if(e.target.closest(".help"))tip.classList.remove("show");});
 
 render();
 </script>
